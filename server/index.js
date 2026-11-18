@@ -627,12 +627,13 @@ function getEmailTransporter() {
 }
 
 // Unified Email Dispatcher: Tries Resend REST API first (fast, reliable, HTTPS port 443), then SMTP fallback
-async function sendDispatchEmail({ from, to, subject, text, html }) {
+async function sendDispatchEmail({ from, to, subject, text, html, replyTo }) {
   const recipients = Array.isArray(to) ? to.filter(Boolean) : [to].filter(Boolean);
   if (recipients.length === 0) return { skipped: true };
 
   const fromAddress = from || process.env.EMAIL_FROM || '"CarePlus Health Procurement" <orders@careplushealth.co.uk>';
   const resendApiKey = process.env.RESEND_API_KEY || process.env.SMTP_PASS;
+  const replyToAddress = replyTo || "info@careplushealth.co.uk";
 
   // 1. Direct Resend REST API
   if (resendApiKey) {
@@ -646,6 +647,7 @@ async function sendDispatchEmail({ from, to, subject, text, html }) {
         body: JSON.stringify({
           from: fromAddress,
           to: recipients,
+          reply_to: replyToAddress,
           subject,
           text: text || undefined,
           html: html || undefined,
@@ -668,6 +670,7 @@ async function sendDispatchEmail({ from, to, subject, text, html }) {
     const info = await transporter.sendMail({
       from: fromAddress,
       to: recipients,
+      replyTo: replyToAddress,
       subject,
       text,
       html,

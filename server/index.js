@@ -605,19 +605,17 @@ app.get("/api/healthy-living-log", async (req, res) => {
 
 // Helper to build nodemailer transporter (optimized for Microsoft 365 / Outlook and standard SMTP)
 function getEmailTransporter() {
-  if (process.env.SMTP_HOST && process.env.SMTP_USER) {
-    const isOffice365 =
-      (process.env.SMTP_HOST || "").includes("office365") ||
-      (process.env.SMTP_HOST || "").includes("outlook");
+  const host = process.env.SMTP_HOST || "smtp.resend.com";
+  const user = process.env.SMTP_USER || "resend";
+  const pass = process.env.SMTP_PASS || process.env.RESEND_API_KEY;
 
+  if (host && user && pass) {
+    const isOffice365 = host.includes("office365") || host.includes("outlook");
     return nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT) || 587,
-      secure: process.env.SMTP_SECURE === "true", // false for port 587 with STARTTLS
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-      },
+      host,
+      port: Number(process.env.SMTP_PORT) || 465,
+      secure: process.env.SMTP_SECURE !== "false",
+      auth: { user, pass },
       requireTLS: isOffice365,
       tls: {
         ciphers: "SSLv3",
@@ -625,11 +623,59 @@ function getEmailTransporter() {
       },
     });
   }
+  return null;
+}
 
-  // Fallback: If no SMTP credentials, use stream/json transport so email generation is verified & logged
-  return nodemailer.createTransport({
-    jsonTransport: true,
-  });
+// Unified Email Dispatcher: Tries Resend REST API first (fast, reliable, HTTPS port 443), then SMTP fallback
+async function sendDispatchEmail({ from, to, subject, text, html }) {
+  const recipients = Array.isArray(to) ? to.filter(Boolean) : [to].filter(Boolean);
+  if (recipients.length === 0) return { skipped: true };
+
+  const fromAddress = from || process.env.EMAIL_FROM || '"CarePlus Health Procurement" <orders@careplushealth.co.uk>';
+  const resendApiKey = process.env.RESEND_API_KEY || process.env.SMTP_PASS;
+
+  // 1. Direct Resend REST API
+  if (resendApiKey) {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${resendApiKey.trim()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: fromAddress,
+          to: recipients,
+          subject,
+          text: text || undefined,
+          html: html || undefined,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data && data.id) {
+        return { success: true, messageId: data.id, provider: "resend-api" };
+      }
+      console.warn("⚠️ Resend REST API response non-200, trying SMTP fallback:", data);
+    } catch (apiErr) {
+      console.warn("⚠️ Resend REST API network error, trying SMTP fallback:", apiErr.message);
+    }
+  }
+
+  // 2. SMTP Transporter Fallback
+  const transporter = getEmailTransporter();
+  if (transporter) {
+    const info = await transporter.sendMail({
+      from: fromAddress,
+      to: recipients,
+      subject,
+      text,
+      html,
+    });
+    return { success: true, messageId: info.messageId || "Dispatched", provider: "smtp" };
+  }
+
+  throw new Error("No active email transport available. Please configure RESEND_API_KEY or SMTP credentials.");
 }
 
 // Consumables Supplier Configuration Resolver
@@ -1036,7 +1082,6 @@ function buildMasterOrderEmailHtml({
 // Dispatch order notifications to each supplier and internal pharmacy management
 async function sendConsumablesOrderNotification(orderPayload) {
   const { supplierOrders } = orderPayload;
-  const transporter = getEmailTransporter();
   const dispatchResults = [];
 
   const branchInfo = getBranchDetails(orderPayload.branchId);
@@ -1096,54 +1141,25 @@ async function sendConsumablesOrderNotification(orderPayload) {
       new Set([sEmail, "info@careplushealth.co.uk"].filter(Boolean))
     );
 
-    const mailOptions = {
-      from:
-        process.env.EMAIL_FROM ||
-        '"CarePlus Health Procurement" <orders@careplushealth.co.uk>',
-      to: toRecipients,
-      subject: `[Purchase Order] ${so.poRef} - ${so.supplierName} from ${resolvedBranchName} (A/C: ${branchAccount}) (£${Number(so.subtotal).toFixed(2)})`,
-      text: supplierText,
-      html: supplierHtml,
-    };
-
     try {
-      const info = await transporter.sendMail(mailOptions);
+      const info = await sendDispatchEmail({
+        from:
+          process.env.EMAIL_FROM ||
+          '"CarePlus Health Procurement" <orders@careplushealth.co.uk>',
+        to: toRecipients,
+        subject: `[Purchase Order] ${so.poRef} - ${so.supplierName} from ${resolvedBranchName} (A/C: ${branchAccount}) (£${Number(so.subtotal).toFixed(2)})`,
+        text: supplierText,
+        html: supplierHtml,
+      });
+
       console.log(
         `✉️ Supplier PO sent for ${so.supplierName} to [${toRecipients.join(", ")}]:`,
         info.messageId || "Dispatched"
       );
       so.emailStatus = "sent";
       so.emailError = null;
-      dispatchResults.push({ supplier: so.supplier, emails: toRecipients, status: "sent" });
+      dispatchResults.push({ supplier: so.supplier, emails: toRecipients, status: "sent", messageId: info.messageId });
     } catch (err) {
-      // If Resend is in unverified domain test mode, deliver to info@careplushealth.co.uk
-      if (
-        err.message &&
-        (err.message.includes("validation_error") ||
-          err.message.includes("only send testing emails") ||
-          err.message.includes("403"))
-      ) {
-        console.warn(
-          `⚠️ Resend test mode: Delivering PO for ${so.supplierName} to info@careplushealth.co.uk (Add domain at resend.com/domains to dispatch to external supplier emails).`
-        );
-        try {
-          const fallbackInfo = await transporter.sendMail({
-            ...mailOptions,
-            to: "info@careplushealth.co.uk",
-          });
-          console.log(`✉️ Supplier PO delivered to info@careplushealth.co.uk:`, fallbackInfo.messageId || "Dispatched");
-          so.emailStatus = "sent";
-          so.emailError = "Delivered to info@careplushealth.co.uk (Verify domain in Resend to enable external supplier dispatch)";
-          dispatchResults.push({
-            supplier: so.supplier,
-            emails: ["info@careplushealth.co.uk"],
-            status: "sent",
-          });
-          continue;
-        } catch (fErr) {
-          console.error("Fallback delivery failed:", fErr.message);
-        }
-      }
       console.error(`💥 Failed to send PO to [${toRecipients.join(", ")}]:`, err);
       so.emailStatus = "failed";
       so.emailError = err.message || "Failed to dispatch supplier email";
@@ -1152,11 +1168,12 @@ async function sendConsumablesOrderNotification(orderPayload) {
   }
 
   // 2. Send Master Summary to internal management recipients
-  const email1 = (process.env.CONSUMABLES_ORDER_EMAIL_1 || "").trim();
-  const email2 = (process.env.CONSUMABLES_ORDER_EMAIL_2 || "").trim();
-  const emailInternal = (process.env.INTERNAL_ORDER_RECIPIENT || "info@careplushealth.co.uk").trim();
   const internalRecipients = Array.from(
-    new Set([email1, email2, emailInternal, "info@careplushealth.co.uk"].filter(Boolean))
+    new Set([
+      "info@careplushealth.co.uk",
+      (process.env.CONSUMABLES_ORDER_EMAIL_1 || "").trim(),
+      (process.env.INTERNAL_ORDER_RECIPIENT || "").trim()
+    ].filter(Boolean))
   );
 
   if (internalRecipients.length > 0) {
@@ -1166,7 +1183,7 @@ async function sendConsumablesOrderNotification(orderPayload) {
         branchName: resolvedBranchName,
         deliveryAddress: resolvedBranchAddress,
       });
-      await transporter.sendMail({
+      await sendDispatchEmail({
         from:
           process.env.EMAIL_FROM ||
           '"CarePlus Health Orders" <orders@careplushealth.co.uk>',
@@ -1182,6 +1199,22 @@ async function sendConsumablesOrderNotification(orderPayload) {
 
   return dispatchResults;
 }
+
+/* 0. Diagnostics Email Test Endpoint */
+app.get("/api/consumables/test-email", async (req, res) => {
+  try {
+    const target = (req.query.to || "info@careplushealth.co.uk").trim();
+    const result = await sendDispatchEmail({
+      to: [target],
+      subject: "CarePlus Health Diagnostics Email",
+      html: "<p>Live diagnostics test: CarePlus Health email delivery is working correctly.</p>",
+      text: "Live diagnostics test: CarePlus Health email delivery is working correctly.",
+    });
+    res.json({ ok: true, target, result });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
 
 /* 1. GET Catalogue Endpoint */
 app.get("/api/consumables/catalogue", (req, res) => {

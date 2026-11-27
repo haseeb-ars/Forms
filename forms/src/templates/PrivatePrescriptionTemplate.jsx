@@ -2,17 +2,29 @@
 import React from "react";
 import "./WeightlossTemplate.css"; // reuse existing styles
 
-export default function PrivatePrescriptionTemplate({ data = {} }) {
+export default function PrivatePrescriptionTemplate({ data = {}, patientForm = {} }) {
   const safe = (v) => (v !== undefined && v !== null && String(v).trim() !== "" ? v : "—");
 
   const drugs = Array.isArray(data.prescribedDrugs) ? data.prescribedDrugs : [];
+  const patientEmail = data.patientEmail || (data.email && data.email !== data.pharmacyEmail ? data.email : "") || patientForm?.email;
+  const patientDob = data.dob || data.dateOfBirth || data.patientDob || patientForm?.dob;
 
   return (
     <div className="template privateprescription-template">
       {/* ---------- Header ---------- */}
       <header className="template-header">
-        <div className="logo">
-          <img src="/Logo3.png" alt="CarePlus Logo" className="logo" />
+        <div className="logo" style={{ width: "auto" }}>
+          <img
+            src="/Logo3.png"
+            alt="CarePlus Logo"
+            style={{
+              height: "50px",
+              width: "auto",
+              maxWidth: "240px",
+              objectFit: "contain",
+              display: "block",
+            }}
+          />
         </div>
         <div className="form-meta">
           <h1>Private Prescription Form</h1>
@@ -22,14 +34,14 @@ export default function PrivatePrescriptionTemplate({ data = {} }) {
       {/* ---------- Patient Details ---------- */}
       <section className="template-section two-column">
         <div>
-          <p><strong>Full Name:</strong> {safe(data.fullName)}</p>
-          <p><strong>Date of Birth:</strong> {safe(data.dob)}</p>
-          <p><strong>Telephone:</strong> {safe(data.telephone)}</p>
-          <p><strong>Email:</strong> {safe(data.email)}</p>
+          <p><strong>Full Name:</strong> {safe(data.fullName || patientForm?.fullName)}</p>
+          <p><strong>Date of Birth:</strong> {safe(patientDob)}</p>
+          <p><strong>Telephone:</strong> {safe(data.telephone || data.patientTelephone || patientForm?.telephone)}</p>
+          <p><strong>Email:</strong> {safe(patientEmail)}</p>
         </div>
         <div>
-          <p><strong>Address:</strong> {safe(data.address)}</p>
-          <p><strong>Surgery Name:</strong> {safe(data.surgeryName)}</p>
+          <p><strong>Address:</strong> {safe(data.address || data.patientAddress || patientForm?.address)}</p>
+          <p><strong>Surgery Name:</strong> {safe(data.surgeryName || data.surgery)}</p>
         </div>
       </section>
 
@@ -44,7 +56,7 @@ export default function PrivatePrescriptionTemplate({ data = {} }) {
                 <th>Strength</th>
                 <th>Dosage / Directions</th>
                 <th>Quantity</th>
-                <th>Date Given</th>
+                <th>Date</th>
               </tr>
             </thead>
             <tbody>
@@ -54,7 +66,7 @@ export default function PrivatePrescriptionTemplate({ data = {} }) {
                   <td>{safe(d.strength)}</td>
                   <td>{safe(d.dosage)}</td>
                   <td>{safe(d.quantity)}</td>
-                  <td>{safe(d.dateGiven)}</td>
+                  <td>{safe(d.dateGiven || d.date)}</td>
                 </tr>
               ))}
             </tbody>
@@ -84,19 +96,6 @@ export default function PrivatePrescriptionTemplate({ data = {} }) {
 
       {/* ---------- Signatures ---------- */}
       <section className="template-section signature-section">
-        <div>
-          <h3>Patient Signature</h3>
-          {data.signaturePatient || data.SignaturePatient ? (
-            <img
-              src={data.signaturePatient || data.SignaturePatient}
-              alt="Patient Signature"
-              className="signature-img"
-            />
-          ) : (
-            <div className="signature-placeholder">No signature provided</div>
-          )}
-        </div>
-
         <div>
           <h3>Prescriber Signature</h3>
           {data.pharmacistSignature || data.prescriberSignature || data.SignaturePrescriber ? (

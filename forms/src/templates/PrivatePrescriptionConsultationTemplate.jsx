@@ -6,9 +6,13 @@ export default function PrivatePrescriptionConsultationTemplate({
   consultation,
   data,
   consultationData = {},
+  patientForm = {},
 }) {
   const c = consultationData || consultation || {};
   const f = data || {};
+
+  const patientEmail = f.patientEmail || (f.email && f.email !== f.pharmacyEmail ? f.email : "") || patientForm?.email || "-";
+  const patientDob = f.dob || f.patientDob || patientForm?.dob || "-";
 
   const formatKey = (key) =>
     key
@@ -18,17 +22,24 @@ export default function PrivatePrescriptionConsultationTemplate({
   const isBase64Image = (val) =>
     typeof val === "string" && val.startsWith("data:image");
 
-
-
-  
-
   return (
     <div
       className="template travel-template"
       style={{ padding: 20, fontFamily: "sans-serif" }}
     >
       {/* ---------------- Header ---------------- */}
-      <img src="/Logo3.png" alt="CarePlus Logo" width={280} />
+      <img
+        src="/Logo3.png"
+        alt="CarePlus Logo"
+        style={{
+          height: "50px",
+          width: "auto",
+          maxWidth: "240px",
+          objectFit: "contain",
+          display: "block",
+          marginBottom: 16,
+        }}
+      />
       <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 16 }}>
         Private Prescription Consultation Summary
       </h1>
@@ -36,11 +47,11 @@ export default function PrivatePrescriptionConsultationTemplate({
       {/* ---------------- Patient Details ---------------- */}
       <section className="template-section">
         <h2>Patient Details</h2>
-        <p><strong>Full Name:</strong> {f.fullName || "-"}</p>
-        <p><strong>Date of Birth:</strong> {f.dob || "-"}</p>
-        <p><strong>Address:</strong> {f.address || "-"}</p>
-        <p><strong>Telephone:</strong> {f.telephone || "-"}</p>
-        <p><strong>Email:</strong> {f.email || "-"}</p>
+        <p><strong>Full Name:</strong> {f.fullName || patientForm?.fullName || "-"}</p>
+        <p><strong>Date of Birth:</strong> {patientDob}</p>
+        <p><strong>Address:</strong> {f.address || f.patientAddress || patientForm?.address || "-"}</p>
+        <p><strong>Telephone:</strong> {f.telephone || f.patientTelephone || patientForm?.telephone || "-"}</p>
+        <p><strong>Email:</strong> {patientEmail}</p>
       </section>
 
       
@@ -87,7 +98,7 @@ export default function PrivatePrescriptionConsultationTemplate({
                 <th>Strength</th>
                 <th>Dosage / Directions</th>
                 <th>Quantity</th>
-                <th>Date Given</th>
+                <th>Date</th>
               </tr>
             </thead>
             <tbody>
@@ -97,7 +108,7 @@ export default function PrivatePrescriptionConsultationTemplate({
                   <td>{d.strength || "-"}</td>
                   <td>{d.dosage || "-"}</td>
                   <td>{d.quantity || "-"}</td>
-                  <td>{d.dateGiven || "-"}</td>
+                  <td>{d.dateGiven || d.date || "-"}</td>
                 </tr>
               ))}
             </tbody>
@@ -132,19 +143,6 @@ export default function PrivatePrescriptionConsultationTemplate({
 
       {/* ---------------- Signatures ---------------- */}
       <section className="template-section signature-section">
-        <div>
-          <h3>Patient Signature</h3>
-          {f.signaturePatient || f.SignaturePatient ? (
-            <img
-              src={f.signaturePatient || f.SignaturePatient}
-              alt="Patient Signature"
-              className="signature-img"
-            />
-          ) : (
-            <div className="signature-placeholder">No signature provided</div>
-          )}
-        </div>
-
         <div>
           <h3>Prescriber Signature</h3>
           {f.prescriberSignature ||

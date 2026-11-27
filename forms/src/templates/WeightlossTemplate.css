@@ -25,6 +25,15 @@
 .logo img,
 .logo-img {
   height: 60px;
+  width: auto;
+  object-fit: contain;
+}
+
+.privateprescription-template .logo,
+.privateprescription-template .logo img {
+  width: auto;
+  max-width: 240px;
+  height: 50px;
   object-fit: contain;
 }
 

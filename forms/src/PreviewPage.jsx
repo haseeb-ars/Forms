@@ -299,7 +299,25 @@ export default function PreviewPage() {
 
   const getMergedData = useCallback(() => {
     const safePatient = { ...patient, gpName: patient.gpName || "", gpAddress: patient.gpAddress || "" };
-    const mergeAll = (consult) => deepFormatDates({ ...safePatient, ...pharm, ...consult, ...branch, medicationRecommendations });
+    const mergeAll = (consult) => deepFormatDates({
+      ...branch,
+      pharmacyEmail: branch?.email,
+      pharmacyPhone: branch?.phone || branch?.telephone,
+      pharmacyAddress: branch?.pharmacyAddress || branch?.address,
+      pharmacyName: branch?.pharmacyName,
+      ...pharm,
+      ...consult,
+      ...safePatient,
+      patientEmail: safePatient.email,
+      patientDob: safePatient.dob,
+      patientTelephone: safePatient.telephone,
+      patientAddress: safePatient.address,
+      email: safePatient.email || "",
+      dob: safePatient.dob || "",
+      telephone: safePatient.telephone || "",
+      address: safePatient.address || "",
+      medicationRecommendations,
+    });
 
     switch (id) {
       case "healthyLivingLog": return mergeAll(healthyLivingLogConsultation);
@@ -347,7 +365,24 @@ export default function PreviewPage() {
         });
       }
 
-      default: return deepFormatDates({ ...safePatient, ...pharm, ...branch, medicationRecommendations });
+      default: return deepFormatDates({
+        ...branch,
+        pharmacyEmail: branch?.email,
+        pharmacyPhone: branch?.phone || branch?.telephone,
+        pharmacyAddress: branch?.pharmacyAddress || branch?.address,
+        pharmacyName: branch?.pharmacyName,
+        ...pharm,
+        ...safePatient,
+        patientEmail: safePatient.email,
+        patientDob: safePatient.dob,
+        patientTelephone: safePatient.telephone,
+        patientAddress: safePatient.address,
+        email: safePatient.email || "",
+        dob: safePatient.dob || "",
+        telephone: safePatient.telephone || "",
+        address: safePatient.address || "",
+        medicationRecommendations,
+      });
     }
   }, [
     id, patient, pharm, branch, medicationRecommendations, travelConsultation, weightLossConsultation,

@@ -509,8 +509,8 @@ export default function PrescriptionTemplate({ data = {}, serviceId }) {
       <section className="formdoc__section" style={{ maxWidth: 520 }}>
         <Row label="FULL NAME" value={data.fullName || [data.firstName, data.surname].filter(Boolean).join(" ")} />
         <Row label="ADDRESS" value={data.address} />
-        <Row label="DATE OF BIRTH" value={data.dob} />
-        {data.surgery && <Row label="SURGERY NAME" value={data.surgery} />}
+        <Row label="DATE OF BIRTH" value={data.dob || data.dateOfBirth || data.patientDob} />
+        {(data.surgery || data.surgeryName) && <Row label="SURGERY NAME" value={data.surgery || data.surgeryName} />}
       </section>
 
       {/* ✅ Unified prescription items table */}
@@ -540,7 +540,7 @@ export default function PrescriptionTemplate({ data = {}, serviceId }) {
                 <th style={{ padding: "6px" }}>Site</th>
                 <th style={{ padding: "6px" }}>Batch No</th>
                 <th style={{ padding: "6px" }}>Expiry</th>
-                <th style={{ padding: "6px" }}>Date Given</th>
+                <th style={{ padding: "6px" }}>{serviceId === "privateprescription" || serviceId === "followupprescription" ? "Date" : "Date Given"}</th>
 
               </tr>
             </thead>

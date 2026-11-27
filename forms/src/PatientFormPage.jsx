@@ -102,27 +102,29 @@ export default function PatientFormPage() {
           </div>
         </div>
 
-        {/* Patient Signature */}
-        <div className="patient-form-card">
-          <h3>✍️ Patient Declaration & Signature</h3>
-          <div className="grid grid--2 mt items-end">
-            <div>
-              <div className="cph-field-label">Patient Signature</div>
-              <SignatureBox
-                value={patient.signaturePatient}
-                onChange={v => setPatientField("signaturePatient", v)}
-              />
+        {/* Patient Signature (not needed for private prescription) */}
+        {id !== "privateprescription" && id !== "followupprescription" && (
+          <div className="patient-form-card">
+            <h3>✍️ Patient Declaration & Signature</h3>
+            <div className="grid grid--2 mt items-end">
+              <div>
+                <div className="cph-field-label">Patient Signature</div>
+                <SignatureBox
+                  value={patient.signaturePatient}
+                  onChange={v => setPatientField("signaturePatient", v)}
+                />
+              </div>
+              <LabeledField label="Date Signed">
+                <input
+                  type="date"
+                  className="cph-input"
+                  value={patient.dateSignedPatient || ""}
+                  onChange={e => setPatientField("dateSignedPatient", e.target.value)}
+                />
+              </LabeledField>
             </div>
-            <LabeledField label="Date Signed">
-              <input
-                type="date"
-                className="cph-input"
-                value={patient.dateSignedPatient || ""}
-                onChange={e => setPatientField("dateSignedPatient", e.target.value)}
-              />
-            </LabeledField>
           </div>
-        </div>
+        )}
 
         <div className="patient-actions-bar">
           <button type="submit" className="cph-btn cph-btn-primary" style={{ padding: "12px 28px", fontSize: "1rem" }}>

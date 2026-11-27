@@ -64,6 +64,7 @@ export default function MedicationRepeater({
   showDoseNumber = false,
   options = null,
   placeholders = {},
+  dateLabel = mode === "drug" ? "Date" : "Date Given",
 }) {
   const items = Array.isArray(value) ? value : [];
   const dropdownOptions = options || VACCINE_OPTIONS;
@@ -170,7 +171,7 @@ export default function MedicationRepeater({
 
           {showDateGiven && (
             <div className="field">
-              <div className="label">Date Given</div>
+              <div className="label">{dateLabel}</div>
               <input
                 className="input"
                 type="date"

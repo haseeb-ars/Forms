@@ -113,10 +113,22 @@ export async function generatePDFFromData({
     );
 
     const mergedData = {
-      ...patientF,
+      ...branchF,
+      pharmacyEmail: branchF?.email,
+      pharmacyPhone: branchF?.phone || branchF?.telephone,
+      pharmacyAddress: branchF?.pharmacyAddress || branchF?.address,
+      pharmacyName: branchF?.pharmacyName,
       ...pharmF,
       ...consultF,
-      ...branchF,
+      ...patientF,
+      patientEmail: patientF?.email,
+      patientDob: patientF?.dob,
+      patientTelephone: patientF?.telephone,
+      patientAddress: patientF?.address,
+      email: patientF?.email || patient?.email || "",
+      dob: patientF?.dob || patient?.dob || "",
+      telephone: patientF?.telephone || patient?.telephone || "",
+      address: patientF?.address || patient?.address || "",
       medicationRecommendations:
         pharmF.recommendations ||
         pharmF.medicationRecommendations ||
